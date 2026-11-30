@@ -61,6 +61,21 @@ final class Counter: @unchecked Sendable { private let l = NSLock(); private var
     j = (try? JSONSerialization.jsonObject(with: Data(contentsOf: live))) as? [String: Any] ?? [:]
     check(j["session_used_pct"] as? Double == 5, "a newer window replaces the old one")
 
+    // 3b. A usage reset (e.g. a promotional "reset my limits") lowers the figure while the reset date stays the same.
+    // What Cap has just fetched itself must be shown, even though it is lower.
+    let weekEnd = 4102444800.0 + 604800
+    StatusLineHook.record(sessionPct: 99, sessionResetsAt: 4102444800 + 36000, weekPct: 101, weekResetsAt: weekEnd)
+    let afterReset = BackgroundFeeder(claudeHome: tmp, fetcher: { _, _ in .reading(.init(sessionPct: 0, sessionResetsAt: 4102444800 + 54000, weekPct: 2, weekResetsAt: weekEnd)) }, busyOthers: { 0 })
+    afterReset.refreshIntervalProvider = { 1 }; afterReset.idleThreshold = .infinity
+    afterReset.start(); spin(1.5); afterReset.stop()
+    j = (try? JSONSerialization.jsonObject(with: Data(contentsOf: live))) as? [String: Any] ?? [:]
+    check(j["week_used_pct"] as? Double == 2, "usage reset: the lower weekly figure Cap just fetched replaces 101 (got \(j["week_used_pct"] ?? "nothing"))")
+    check(j["session_used_pct"] as? Double == 0, "usage reset: the session figure follows too")
+    // A reading that carries only one window leaves the other as it was.
+    StatusLineHook.record(sessionPct: 7, sessionResetsAt: 4102444800 + 54000, weekPct: nil, weekResetsAt: nil, replacing: true)
+    j = (try? JSONSerialization.jsonObject(with: Data(contentsOf: live))) as? [String: Any] ?? [:]
+    check(j["session_used_pct"] as? Double == 7 && j["week_used_pct"] as? Double == 2, "a reading with no weekly figure keeps the last one")
+
     // 4. The refresher: timing, backoff, no work when Claude isn't there
     let calls = Counter()
     var nextOutcome: UsageFetcher.Outcome = .reading(.init(sessionPct: 40, sessionResetsAt: 4102444800, weekPct: 12, weekResetsAt: 4102444800))

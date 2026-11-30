@@ -65,25 +65,29 @@ enum StatusLineHook {
         return parts.isEmpty ? "claude usage widget: waiting for data..." : parts.joined(separator: " ")
     }
 
-    /// Writes one reading to live.json (atomically, 0600), keeping whichever of the new and old reading is
-    /// newer for each window. Used by the hook (old installs) and by Cap's own refresh.
+    /// Writes one reading to live.json (atomically, 0600). Used by the hook (old installs) and by Cap's own refresh.
+    /// `replacing`: the caller has just asked Claude Code itself, so its figures win even when they are lower (a usage
+    /// reset lowers them without moving the reset date). Without it, whichever of the new and old reading is newer for
+    /// each window is kept. A window the new reading does not carry keeps its old figure either way.
     static func record(sessionPct: Double?, sessionResetsAt: Double?, weekPct: Double?, weekResetsAt: Double?,
-                       cost: Double? = nil, model: String? = nil) {
+                       cost: Double? = nil, model: String? = nil, replacing: Bool = false) {
         // context_window is per-conversation, so it is deliberately not stored.
         let dir = supportDirectory()
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let url = dir.appendingPathComponent("live.json")
 
-        // More than one thing can write this file (the hook of an older install, long-lived Claude sessions, Cap's
-        // own refresh), and a long-lived session keeps the usage it saw when it started. So the newest data
-        // must win, not the latest writer: within one window usage only goes up, and a newer window beats an older one.
+        // The hook of an older install can also write this file, from long-lived Claude sessions that keep the usage
+        // they saw when they started. For those, the latest writer must not win: within one window the higher figure
+        // is taken as the later one, and a newer window beats an older one.
         func number(_ v: Any?) -> Double? { (v as? NSNumber)?.doubleValue }
         let old = (try? JSONSerialization.jsonObject(with: Data(contentsOf: url))) as? [String: Any] ?? [:]
         let now = Date().timeIntervalSince1970
-        let mergedSession = newest(pct: sessionPct, resetsAt: sessionResetsAt,
-                                   oldPct: number(old["session_used_pct"]), oldResetsAt: number(old["session_resets_at"]), now: now)
-        let mergedWeek = newest(pct: weekPct, resetsAt: weekResetsAt,
-                                oldPct: number(old["week_used_pct"]), oldResetsAt: number(old["week_resets_at"]), now: now)
+        func merged(_ pct: Double?, _ resetsAt: Double?, _ oldPct: Double?, _ oldResetsAt: Double?) -> (pct: Double, resetsAt: Double)? {
+            if replacing, let pct, let resetsAt, resetsAt > now { return (pct, resetsAt) }
+            return newest(pct: pct, resetsAt: resetsAt, oldPct: oldPct, oldResetsAt: oldResetsAt, now: now)
+        }
+        let mergedSession = merged(sessionPct, sessionResetsAt, number(old["session_used_pct"]), number(old["session_resets_at"]))
+        let mergedWeek = merged(weekPct, weekResetsAt, number(old["week_used_pct"]), number(old["week_resets_at"]))
         let out: [String: Any] = [
             "updated_at": now,
             "session_used_pct": mergedSession?.pct as Any? ?? NSNull(),

@@ -227,7 +227,7 @@ final class BackgroundFeeder: ObservableObject {
             switch outcome {
             case .reading(let r):
                 StatusLineHook.record(sessionPct: r.sessionPct, sessionResetsAt: r.sessionResetsAt,
-                                      weekPct: r.weekPct, weekResetsAt: r.weekResetsAt)
+                                      weekPct: r.weekPct, weekResetsAt: r.weekResetsAt, replacing: true)
                 if let end = r.loginEndsAt { onLoginEnd?(Date(timeIntervalSince1970: end)) }
                 status = .ok(Date())
             case .notSignedIn: signOutIsExpiry = false; onLoginEnd?(nil); status = .needsSignIn

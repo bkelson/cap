@@ -40,6 +40,16 @@ Quit Cap, open the new download, drag **Cap** onto **Applications** and choose *
 
 ## Using Cap
 
+**Why did Cap keep showing the old figure after a usage reset?**
+
+Versions before 1.0.2 could keep showing the earlier weekly figure after your usage was reset, for example with a promotional reset. Update to 1.0.2: quit Cap, open the new download, drag Cap onto Applications and choose **Replace**.
+
+If you cannot update yet, this clears Cap's saved reading (nothing else) and restarts it. Paste it into Terminal:
+
+```bash
+pkill -x Cap; rm ~/.claude_usage_widget/live.json; open -a Cap
+```
+
 **Does Cap use up my usage?**
 
 Each check is a very small request, so its cost to your plan is negligible. Cap checks every 15 seconds while you're at your Mac and pauses when you're away. There's no setting for this.
