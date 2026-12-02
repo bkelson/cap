@@ -76,6 +76,60 @@ final class Counter: @unchecked Sendable { private let l = NSLock(); private var
     j = (try? JSONSerialization.jsonObject(with: Data(contentsOf: live))) as? [String: Any] ?? [:]
     check(j["session_used_pct"] as? Double == 7 && j["week_used_pct"] as? Double == 2, "a reading with no weekly figure keeps the last one")
 
+    // 3c. An account with no 5-hour limit (Anthropic: verified Ultra) reports the weekly window only.
+    // After two such readings in a row Cap treats it as "no 5-hour limit" and says so; a one-off gap is ignored;
+    // a session figure coming back puts the session display back.
+    let weeklyOnlyEvent = lines(#"{"type":"rate_limit_event","rate_limit_info":{"status":"allowed","rateLimitType":"seven_day","unifiedWindows":{"seven_day":{"utilization":0.13,"resetsAt":1792047600}}}}"#)
+    if case .reading(let r) = UsageFetcher.parse(weeklyOnlyEvent) { check(r.sessionPct == nil && abs((r.weekPct ?? -1) - 13) < 0.001, "weekly-only event is a reading with no session figure") } else { check(false, "weekly-only event parsed") }
+    // Shapes other developers think "no 5-hour limit" may take (none seen from a real Ultra account yet).
+    func ultraShape(_ five: String) -> UsageFetcher.Outcome {
+        UsageFetcher.parse(lines(#"{"type":"rate_limit_event","rate_limit_info":{"status":"allowed","unifiedWindows":{"five_hour":"# + five + #","seven_day":{"utilization":0.2,"resetsAt":1792047600}}}}"#))
+    }
+    for (label, five) in [("five_hour is null", "null"),
+                          ("five_hour has null figures", #"{"utilization":null,"resetsAt":null}"#),
+                          ("five_hour is 0% with no reset time", #"{"utilization":0,"resetsAt":null}"#),
+                          ("five_hour is 0% with a zero reset time", #"{"utilization":0,"resetsAt":0}"#)] {
+        if case .reading(let r) = ultraShape(five) { check(r.sessionPct == nil && abs((r.weekPct ?? -1) - 20) < 0.001, "\(label): no session figure, the week is kept") } else { check(false, "\(label): still a reading") }
+    }
+    if case .reading(let r) = ultraShape(#"{"utilization":0,"resetsAt":1791517800}"#) { check(r.sessionPct == 0, "a real 0% session with a reset time is still shown") } else { check(false, "0% session") }
+    func liveJSON() -> [String: Any] { (try? JSONSerialization.jsonObject(with: Data(contentsOf: live))) as? [String: Any] ?? [:] }
+    let t = 4102444800.0
+    StatusLineHook.record(sessionPct: 50, sessionResetsAt: t, weekPct: 40, weekResetsAt: t + 604800, replacing: true)
+    check(liveJSON()["no_session_window"] as? Bool == false, "normal reading: no 5-hour limit is not claimed")
+    StatusLineHook.record(sessionPct: nil, sessionResetsAt: nil, weekPct: 41, weekResetsAt: t + 604800, replacing: true)
+    j = liveJSON()
+    check(j["no_session_window"] as? Bool == false, "one reading without a session figure is not enough to claim no 5-hour limit")
+    StatusLineHook.record(sessionPct: nil, sessionResetsAt: nil, weekPct: 42, weekResetsAt: t + 604800, replacing: true)
+    j = liveJSON()
+    check(j["no_session_window"] as? Bool == true && j["session_used_pct"] is NSNull && j["week_used_pct"] as? Double == 42, "two in a row: no 5-hour limit, the old session figure is dropped, the week is kept")
+    StatusLineHook.record(sessionPct: 3, sessionResetsAt: t + 18000, weekPct: 43, weekResetsAt: t + 604800, replacing: true)
+    j = liveJSON()
+    check(j["no_session_window"] as? Bool == false && j["session_used_pct"] as? Double == 3, "a session figure back: the session display returns")
+    StatusLineHook.record(sessionPct: nil, sessionResetsAt: nil, weekPct: nil, weekResetsAt: nil, replacing: true)
+    check(liveJSON()["session_used_pct"] as? Double == 3, "a reading with neither figure changes nothing")
+
+    // 3c-2. End to end through the real refresher: an account that only ever reports a weekly figure ends up flagged.
+    StatusLineHook.record(sessionPct: 50, sessionResetsAt: t, weekPct: 40, weekResetsAt: t + 604800, replacing: true)
+    let weeklyFeeder = BackgroundFeeder(claudeHome: tmp, fetcher: { _, _ in .reading(.init(sessionPct: nil, sessionResetsAt: nil, weekPct: 44, weekResetsAt: t + 604800)) }, busyOthers: { 0 })
+    weeklyFeeder.refreshIntervalProvider = { 1 }; weeklyFeeder.idleThreshold = .infinity
+    weeklyFeeder.start()
+    var waitedForFlag = 0.0
+    while liveJSON()["no_session_window"] as? Bool != true && waitedForFlag < 8 { spin(0.1); waitedForFlag += 0.1 }
+    weeklyFeeder.stop()
+    check(liveJSON()["no_session_window"] as? Bool == true && liveJSON()["week_used_pct"] as? Double == 44, "through the real refresher: an account with only a weekly figure is flagged as having no 5-hour limit")
+
+    // 3d. With no 5-hour limit there is one figure, so Medium is drawn as Small and the saved choice is kept.
+    let layoutPrefs = Preferences(store: UserDefaults(suiteName: "ai.kelson.cap.harness-layout-\(UUID().uuidString.prefix(6))") ?? .standard)
+    layoutPrefs.pinnedLayout = .medium
+    check(layoutPrefs.effectivePinnedLayout == .medium, "normal account: Medium stays Medium")
+    layoutPrefs.noSessionLimit = true
+    check(layoutPrefs.effectivePinnedLayout == .small && layoutPrefs.pinnedLayout == .medium, "no 5-hour limit: Medium is drawn as Small, and the saved choice stays Medium")
+    layoutPrefs.pinnedLayout = .strip
+    check(layoutPrefs.effectivePinnedLayout == .strip, "no 5-hour limit: Strip stays Strip")
+    layoutPrefs.noSessionLimit = false
+    layoutPrefs.pinnedLayout = .medium
+    check(layoutPrefs.effectivePinnedLayout == .medium, "the 5-hour limit back: Medium returns")
+
     // 4. The refresher: timing, backoff, no work when Claude isn't there
     let calls = Counter()
     var nextOutcome: UsageFetcher.Outcome = .reading(.init(sessionPct: 40, sessionResetsAt: 4102444800, weekPct: 12, weekResetsAt: 4102444800))
@@ -178,7 +232,9 @@ final class Counter: @unchecked Sendable { private let l = NSLock(); private var
     let wc = Counter()
     let wf = BackgroundFeeder(claudeHome: tmp, fetcher: { _, _ in wc.bump(); return box.get() }, busyOthers: { 0 })
     wf.refreshIntervalProvider = { 1 }; wf.idleThreshold = .infinity; wf.wakeDelayRange = 3...3
-    wf.start(); spin(1.3)
+    wf.start()
+    var waitedForRefreshes = 0.0
+    while wc.value < 2 && waitedForRefreshes < 6 { spin(0.1); waitedForRefreshes += 0.1 }   // wait for the second refresh instead of a fixed 1.3 s (was flaky)
     check(wc.value >= 2, "wake hold: refreshes normally before a wake (n=\(wc.value))")
     NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.didWakeNotification, object: nil)
     spin(0.3); let n1 = wc.value

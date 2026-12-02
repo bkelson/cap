@@ -118,6 +118,26 @@ enum DialRenderer {
         }
     }
 
+    /// Menu bar item for an account with no 5-hour limit: capsule [dial of the week, "Week", figure]. Compact and Expanded
+    /// look the same, because there is only one figure to show.
+    static func weekOnlyImage(weekPct: Double?) -> NSImage {
+        let sev = Severity(pct: weekPct)
+        let isTemplate = sev == .normal
+        let label = NSAttributedString(string: "Week", attributes: [
+            .font: labelFont, .foregroundColor: isTemplate ? NSColor.black : NSColor.labelColor])
+        let figure = NSAttributedString(string: figureText(weekPct), attributes: [
+            .font: figureFont, .foregroundColor: isTemplate ? NSColor.black : (sev.textColor ?? NSColor.labelColor)])
+        let capsuleWidth = ceil(capsulePad + dialSize + dialFigureGap + ceil(label.size().width) + dialFigureGap + ceil(figure.size().width) + capsulePad)
+        return makeImage(width: capsuleWidth + 2 * imageInset, isTemplate: isTemplate) { _ in
+            drawCapsule(x: imageInset, width: capsuleWidth, isTemplate: isTemplate)
+            let x = imageInset + capsulePad
+            drawDial(pct: weekPct, severity: sev, in: CGRect(x: x, y: (imageHeight - dialSize) / 2, width: dialSize, height: dialSize), isTemplate: isTemplate)
+            let x2 = x + dialSize + dialFigureGap
+            drawCentered(label, x: x2)
+            drawCentered(figure, x: x2 + ceil(label.size().width) + dialFigureGap)
+        }
+    }
+
     /// The menu bar item's width in points for a given reading (for the width budget: Compact <= 72, Expanded <= 140 plus
     /// the 6 pt highlight padding macOS adds).
     static func itemWidth(expanded: Bool, sessionPct: Double?, weekPct: Double?) -> CGFloat {

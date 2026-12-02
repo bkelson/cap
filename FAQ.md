@@ -50,6 +50,10 @@ If you cannot update yet, this clears Cap's saved reading (nothing else) and res
 pkill -x Cap; rm ~/.claude_usage_widget/live.json; open -a Cap
 ```
 
+**Does Cap show every limit on my plan?**
+
+Cap shows two: Session (your five-hour window) and All Models (your weekly limit). It doesn't show the separate weekly limit for Fable on Max and Ultra plans yet. Verified Ultra accounts have no five-hour limit, so for them Cap shows the weekly figure on its own, as "Week 13%" in the menu bar. I built that from Anthropic's description and haven't been able to test it on a real Ultra account yet, so if something looks off, please tell me.
+
 **Does Cap use up my usage?**
 
 Each check is a very small request, so its cost to your plan is negligible. Cap checks every 15 seconds while you're at your Mac and pauses when you're away. There's no setting for this.

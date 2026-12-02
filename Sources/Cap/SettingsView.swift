@@ -144,9 +144,16 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 8) {
                 sectionLabel("Menu bar")
-                HStack(spacing: 10) {
-                    menuBarCard(title: "Compact", expanded: false)
-                    menuBarCard(title: "Expanded", expanded: true)
+                if preferences.noSessionLimit {
+                    card {
+                        Text("Your plan has no 5-hour limit, so the menu bar shows your week.")
+                            .padding(.horizontal, 16).padding(.vertical, 12)
+                    }
+                } else {
+                    HStack(spacing: 10) {
+                        menuBarCard(title: "Compact", expanded: false)
+                        menuBarCard(title: "Expanded", expanded: true)
+                    }
                 }
             }
             VStack(alignment: .leading, spacing: 8) {
@@ -254,7 +261,7 @@ struct SettingsView: View {
                 sectionLabel("Layout")
                 HStack(alignment: .top, spacing: 10) {
                     layoutCard(.small).frame(width: 151)   // columns 1 : 2 of the 464 pt content width
-                    layoutCard(.medium).frame(width: 303)
+                    if !preferences.noSessionLimit { layoutCard(.medium).frame(width: 303) }   // nothing for a second figure to fill
                 }
                 layoutCard(.strip)
             }
@@ -357,13 +364,13 @@ struct SettingsView: View {
         let size: CGSize = layout == .small ? CGSize(width: 170, height: 170)
             : layout == .medium ? CGSize(width: 360, height: 138) : CGSize(width: 390, height: 52)
         let scale: CGFloat = 0.6
-        let preview = WidgetPreview(layout: layout)
+        let preview = WidgetPreview(layout: layout, weeklyOnly: preferences.noSessionLimit)
             .frame(width: size.width, height: size.height)
             .scaleEffect(scale)
             .frame(width: size.width * scale, height: size.height * scale)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
-        return choiceCard(selected: preferences.pinnedLayout == layout, label: layout.title,
+        return choiceCard(selected: preferences.effectivePinnedLayout == layout, label: layout.title,
                           action: { preferences.pinnedLayout = layout }) {
             if layout == .strip {
                 HStack(spacing: 12) {
@@ -441,13 +448,18 @@ struct MenuBarPreview: View {
 /// The real pinned widget at sample numbers, for the layout cards.
 private struct WidgetPreview: View {
     let layout: PinnedLayout
+    /// Draw the sample the way an account with no 5-hour limit sees it (week only).
+    var weeklyOnly = false
     @StateObject private var store = WidgetPreview.sampleStore()
     @StateObject private var preferences = Preferences(store: UserDefaults(suiteName: "ai.kelson.cap.settings-preview") ?? .standard)
     @StateObject private var styleStore = WidgetStyleStore(style: WidgetStyle())
 
     var body: some View {
         PinnedWidgetView(store: store, styleStore: styleStore, preferences: preferences, onClose: {})
-            .onAppear { preferences.pinnedLayout = layout }
+            .onAppear {
+                preferences.pinnedLayout = layout
+                if weeklyOnly { store.sessionPct = nil; store.sessionResetsAt = nil; store.noSessionLimit = true; preferences.noSessionLimit = true }
+            }
     }
 
     private static func sampleStore() -> UsageStore {

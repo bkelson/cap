@@ -7,6 +7,8 @@ struct LiveUsage: Decodable {
     let week_used_pct: Double?
     let week_resets_at: Double?
     let session_cost_usd: Double?
+    /// The account has no 5-hour limit (see `StatusLineHook.record`).
+    let no_session_window: Bool?
     let model: String?
 }
 
@@ -17,6 +19,8 @@ final class UsageStore: ObservableObject {
     @Published var weekPct: Double?
     @Published var weekResetsAt: Date?
     @Published var liveUpdatedAt: Date?
+    /// The account reports a weekly limit but no 5-hour one: the menu bar, popover and widgets show the week alone.
+    @Published var noSessionLimit = false
     @Published var model: String?
     /// The last refresh found Claude Code signed out; the menu bar item and the pinned widget say so instead of showing old numbers.
     @Published var signedOut = false
@@ -52,6 +56,7 @@ final class UsageStore: ObservableObject {
         sessionPct = decoded.session_used_pct
         sessionResetsAt = decoded.session_resets_at.map { Date(timeIntervalSince1970: $0) }
         weekPct = decoded.week_used_pct
+        noSessionLimit = decoded.no_session_window ?? false
         weekResetsAt = decoded.week_resets_at.map { Date(timeIntervalSince1970: $0) }
         liveUpdatedAt = decoded.updated_at.map { Date(timeIntervalSince1970: $0) }
         model = decoded.model

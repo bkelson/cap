@@ -203,7 +203,7 @@ struct PinnedWidgetView: View {
 
     /// Under the "Sign in" pill: Small "Signed out", Medium "Signed out. Numbers paused.", Strip none.
     private var signedOutCaption: String? {
-        switch preferences.pinnedLayout {
+        switch preferences.effectivePinnedLayout {
         case .small: return "Signed out"
         case .medium: return "Signed out. Numbers paused."
         case .strip: return nil
@@ -212,7 +212,7 @@ struct PinnedWidgetView: View {
 
     /// First reading: Small "Getting numbers…", Medium "Getting your first reading…", Strip shows only "—%".
     private var firstReadingCaption: String? {
-        switch preferences.pinnedLayout {
+        switch preferences.effectivePinnedLayout {
         case .small: return "Getting numbers…"
         case .medium: return "Getting your first reading…"
         case .strip: return nil
@@ -221,10 +221,10 @@ struct PinnedWidgetView: View {
 
     var body: some View {
         let t = theme
-        let r = Self.cornerRadius(for: preferences.pinnedLayout)
+        let r = Self.cornerRadius(for: preferences.effectivePinnedLayout)
 
         Group {
-            switch preferences.pinnedLayout {
+            switch preferences.effectivePinnedLayout {
             case .small: SmallLayout(store: store, theme: t, preferences: preferences, onClose: onClose)
             case .medium: MediumLayout(store: store, theme: t, preferences: preferences, onClose: onClose)
             case .strip: StripLayout(store: store, theme: t, preferences: preferences, onClose: onClose)
@@ -282,7 +282,7 @@ struct PinnedWidgetView: View {
         )
         .contextMenu {
             Picker("Layout", selection: $preferences.pinnedLayout) {
-                ForEach(PinnedLayout.allCases, id: \.self) { Text($0.title).tag($0) }
+                ForEach(PinnedLayout.allCases.filter { !(preferences.noSessionLimit && $0 == .medium) }, id: \.self) { Text($0.title).tag($0) }
             }
             .pickerStyle(.inline)
         }
@@ -302,8 +302,11 @@ private struct Reading {
     let sessionLeft: String
     let sessionReset: String?
     let weekReset: String
+    /// The account has no 5-hour limit: widgets show the week alone.
+    let weekOnly: Bool
 
     init(_ store: UsageStore) {
+        weekOnly = store.noSessionLimit
         sessionPct = store.sessionPct
         weekPct = store.weekPct
         sessionLeft = UsageFormat.left(to: store.sessionResetsAt, from: store.now)
@@ -352,7 +355,7 @@ private struct SmallLayout: View {
 
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text("SESSION").capsLabel(10, color: theme.muted)
+                Text(d.weekOnly ? "WEEK" : "SESSION").capsLabel(10, color: theme.muted)
                 Spacer(minLength: 0)
                 WidgetControls(theme: theme, isCircle: false, preferences: preferences, onClose: onClose)
             }
@@ -360,13 +363,19 @@ private struct SmallLayout: View {
             Spacer(minLength: 0)
 
             HStack(spacing: 12) {
-                dial(d.sessionPct, 56, theme)
-                Text(UsageFormat.percent(d.sessionPct))
-                    .figure(30, color: session.figure(default: theme.ink), tracking: -0.6)
+                dial(d.weekOnly ? d.weekPct : d.sessionPct, 56, theme)
+                Text(UsageFormat.percent(d.weekOnly ? d.weekPct : d.sessionPct))
+                    .figure(30, color: (d.weekOnly ? week : session).figure(default: theme.ink), tracking: -0.6)
             }
 
             Spacer(minLength: 0)
 
+            if d.weekOnly {
+                HStack(spacing: 6) {
+                    ResetStamp(text: d.weekReset, theme: theme)
+                    Spacer(minLength: 0)
+                }
+            } else {
             VStack(spacing: 7) {
                 HStack(spacing: 6) {
                     Text(d.sessionLeft)
@@ -384,6 +393,7 @@ private struct SmallLayout: View {
                     Text(UsageFormat.percent(d.weekPct))
                         .figure(12, color: week.figure(default: theme.ink))
                 }
+            }
             }
         }
         .padding(14)
@@ -472,8 +482,10 @@ private struct StripLayout: View {
         let week = Tone(d.weekPct, theme: theme)
 
         HStack(spacing: 16) {
-            group(label: "5H", pct: d.sessionPct, color: session.figure(default: theme.ink))
-            Rectangle().fill(theme.line).frame(width: 1, height: 18)
+            if !d.weekOnly {
+                group(label: "5H", pct: d.sessionPct, color: session.figure(default: theme.ink))
+                Rectangle().fill(theme.line).frame(width: 1, height: 18)
+            }
             group(label: "WEEK", pct: d.weekPct, color: week.figure(default: theme.ink))
             WidgetControls(theme: theme, isCircle: true, preferences: preferences, onClose: onClose)
         }

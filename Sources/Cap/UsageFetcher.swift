@@ -240,13 +240,15 @@ enum UsageFetcher {
         }
         var r = Reading()
         if let windows = info["unifiedWindows"] as? [String: Any] {
-            if let five = window(windows["five_hour"]) { r.sessionPct = five.pct; r.sessionResetsAt = five.resetsAt }
+            // A 5-hour window with no usable reset time (null or zero) is not a real window: an account without a 5-hour
+            // limit may report one as an empty shell, and showing it would give a 0% bar that never resets.
+            if let five = window(windows["five_hour"]), let resets = five.resetsAt, resets > 0 { r.sessionPct = five.pct; r.sessionResetsAt = resets }
             if let seven = window(windows["seven_day"]) { r.weekPct = seven.pct; r.weekResetsAt = seven.resetsAt }
         }
         // Older shape: one window named by `rateLimitType` at the top level.
         if r.sessionPct == nil && r.weekPct == nil, let w = window(info) {
             switch info["rateLimitType"] as? String {
-            case "five_hour": r.sessionPct = w.pct; r.sessionResetsAt = w.resetsAt
+            case "five_hour": if let resets = w.resetsAt, resets > 0 { r.sessionPct = w.pct; r.sessionResetsAt = resets }
             case "seven_day": r.weekPct = w.pct; r.weekResetsAt = w.resetsAt
             default: break
             }

@@ -115,6 +115,10 @@ final class PinnedWidgetController: NSObject, NSWindowDelegate {
             .dropFirst()
             .sink { [weak self] _ in Task { @MainActor in self?.layoutChanged() } }
             .store(in: &subscriptions)
+        preferences.$noSessionLimit
+            .dropFirst()
+            .sink { [weak self] _ in Task { @MainActor in self?.layoutChanged() } }
+            .store(in: &subscriptions)
         styleStore.$style
             .dropFirst()
             .sink { [weak self] style in Task { @MainActor in self?.styleChanged(style) } }
@@ -174,7 +178,7 @@ final class PinnedWidgetController: NSObject, NSWindowDelegate {
     private func installMaterial(for kind: PinnedTheme.Material) {
         guard let panel else { return }
         let hosting = makeHosting()
-        let radius = PinnedWidgetView.cornerRadius(for: preferences.pinnedLayout)
+        let radius = PinnedWidgetView.cornerRadius(for: preferences.effectivePinnedLayout)
 
         if #available(macOS 26.0, *), kind != .system {
             let glass = NSGlassEffectView()
@@ -213,7 +217,7 @@ final class PinnedWidgetController: NSObject, NSWindowDelegate {
     }
 
     private func layoutChanged() {
-        let radius = PinnedWidgetView.cornerRadius(for: preferences.pinnedLayout)
+        let radius = PinnedWidgetView.cornerRadius(for: preferences.effectivePinnedLayout)
         if #available(macOS 26.0, *), let glass = materialView as? NSGlassEffectView {
             glass.cornerRadius = radius
         } else {

@@ -28,6 +28,14 @@ final class Preferences: ObservableObject {
         didSet { store.set(pinnedLayout.rawValue, forKey: "pinnedLayout") }
     }
 
+    /// The account has a weekly limit but no 5-hour one (copied from `UsageStore.noSessionLimit` by the app; not saved).
+    /// Then there is one figure to show, so Compact/Expanded and the Medium widget have nothing to add.
+    @Published var noSessionLimit = false
+
+    /// The widget layout actually drawn: Medium has no second figure to hold, so an account with no 5-hour limit gets
+    /// Small instead. The saved choice is kept, so it comes back if the 5-hour limit does.
+    var effectivePinnedLayout: PinnedLayout { noSessionLimit && pinnedLayout == .medium ? .small : pinnedLayout }
+
     /// On: the pinned widget floats above app windows on all Spaces.
     /// Off: it sits at normal window level, behind active windows.
     @Published var alwaysOnTop: Bool {

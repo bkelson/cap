@@ -86,14 +86,26 @@ enum StatusLineHook {
             if replacing, let pct, let resetsAt, resetsAt > now { return (pct, resetsAt) }
             return newest(pct: pct, resetsAt: resetsAt, oldPct: oldPct, oldResetsAt: oldResetsAt, now: now)
         }
-        let mergedSession = merged(sessionPct, sessionResetsAt, number(old["session_used_pct"]), number(old["session_resets_at"]))
+        var mergedSession = merged(sessionPct, sessionResetsAt, number(old["session_used_pct"]), number(old["session_resets_at"]))
         let mergedWeek = merged(weekPct, weekResetsAt, number(old["week_used_pct"]), number(old["week_resets_at"]))
+        // An account with no 5-hour limit (Anthropic: verified Ultra) reports the weekly window only. Cap says so once
+        // two readings in a row have a weekly figure and no session figure, so a one-off gap on a Pro or Max account
+        // never changes the display. A session figure coming back clears it. Only Cap's own refresh counts.
+        var missingStreak = Int(number(old["session_missing_streak"]) ?? 0)
+        var noSessionWindow = (old["no_session_window"] as? Bool) ?? false
+        if replacing {
+            if sessionPct != nil { missingStreak = 0; noSessionWindow = false }
+            else if weekPct != nil { missingStreak += 1; noSessionWindow = missingStreak >= 2 }
+        }
+        if noSessionWindow { mergedSession = nil }
         let out: [String: Any] = [
             "updated_at": now,
             "session_used_pct": mergedSession?.pct as Any? ?? NSNull(),
             "session_resets_at": mergedSession?.resetsAt as Any? ?? NSNull(),
             "week_used_pct": mergedWeek?.pct as Any? ?? NSNull(),
             "week_resets_at": mergedWeek?.resetsAt as Any? ?? NSNull(),
+            "session_missing_streak": missingStreak,
+            "no_session_window": noSessionWindow,
             "session_cost_usd": cost as Any? ?? NSNull(),
             "model": model as Any? ?? NSNull(),
         ]

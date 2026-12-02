@@ -464,7 +464,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
         // Only rebuild the image when something visible changed.
         let signedOut = store.signedOut
-        let key = "\(inline)|\(signedOut)|\(UsageFormat.percent(sessionPct))|\(UsageFormat.percent(weekPct))|\(DialRenderer.Severity(pct: sessionPct))|\(DialRenderer.Severity(pct: weekPct))"
+        let weekOnly = store.noSessionLimit
+        if preferences.noSessionLimit != weekOnly { preferences.noSessionLimit = weekOnly }
+        let key = "\(inline)|\(signedOut)|\(weekOnly)|\(UsageFormat.percent(sessionPct))|\(UsageFormat.percent(weekPct))|\(DialRenderer.Severity(pct: sessionPct))|\(DialRenderer.Severity(pct: weekPct))"
         if key == lastStatusImageKey { return }
         lastStatusImageKey = key
 
@@ -474,6 +476,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             button.image = DialRenderer.collapsedImage(sessionPct: nil, signedOut: true)
             reanchorPopoverIfShown()
             button.setAccessibilityLabel("Signed out of Claude Code. Open Cap to sign in.")
+            return
+        }
+        if weekOnly {
+            button.image = DialRenderer.weekOnlyImage(weekPct: weekPct)
+            reanchorPopoverIfShown()
+            button.setAccessibilityLabel("Claude usage: all models this week \(UsageFormat.percent(weekPct)). No 5-hour limit on this plan.")
             return
         }
         button.image = inline

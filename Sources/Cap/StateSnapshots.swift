@@ -17,10 +17,13 @@ enum StateSnapshots {
         var signIn: SignInController.State = .idle
         /// Days until the Claude Code sign-in ends (for the renewal strip); nil = no end date known.
         var loginEndsInDays: Double?
+        /// An account with no 5-hour limit: only the weekly figure.
+        var weeklyOnly = false
     }
 
     private static let scenarios: [Scenario] = [
         Scenario(name: "live", status: .ok(Date()), hasReading: true),
+        Scenario(name: "weekly-only", status: .ok(Date()), hasReading: true, weeklyOnly: true),
         Scenario(name: "first-reading", status: .idle, hasReading: false, awaitingFirst: true),
         Scenario(name: "first-reading-slow", status: .idle, hasReading: false, awaitingFirst: true, slow: true),
         Scenario(name: "signed-out", status: .needsSignIn, hasReading: true, signedOut: true),
@@ -53,6 +56,7 @@ enum StateSnapshots {
                     store.weekPct = 9; store.weekResetsAt = now.addingTimeInterval(3 * 86400)
                     store.liveUpdatedAt = now.addingTimeInterval(-Double(s.readingAgeMinutes) * 60)
                 }
+                if s.weeklyOnly { store.sessionPct = nil; store.sessionResetsAt = nil; store.noSessionLimit = true; preferences.noSessionLimit = true }
                 store.now = s.slow ? now.addingTimeInterval(60) : now
                 store.signedOut = s.signedOut
                 store.awaitingFirstReading = s.awaitingFirst
@@ -62,8 +66,8 @@ enum StateSnapshots {
                 if let f = write(popover, scheme: scheme, to: dir.appendingPathComponent("popover-\(s.name)-\(tag).png")) { written.append(f) }
 
                 // Widgets only for the states that change them.
-                guard ["live", "first-reading", "signed-out"].contains(s.name) else { continue }
-                for layout in [PinnedLayout.small, .medium, .strip] {
+                guard ["live", "weekly-only", "first-reading", "signed-out"].contains(s.name) else { continue }
+                for layout in [PinnedLayout.small, .medium, .strip] where !(s.weeklyOnly && layout == .medium) {
                     preferences.pinnedLayout = layout
                     let styleStore = WidgetStyleStore(preferences: preferences)
                     let widget = PinnedWidgetView(store: store, styleStore: styleStore, preferences: preferences, onClose: {})
@@ -108,6 +112,12 @@ enum StateSnapshots {
                 let preferences = Preferences(store: defaults)
                 let view = SettingsView(preferences: preferences, checker: UpdateChecker(preferences: preferences), initialPane: pane)
                 if let f = write(view, scheme: scheme, to: dir.appendingPathComponent("settings-\(pane.rawValue.lowercased())-\(tag).png")) { written.append(f) }
+                if pane == .general || pane.rawValue.lowercased() == "widget" {
+                    let weeklyPrefs = Preferences(store: defaults)
+                    weeklyPrefs.noSessionLimit = true
+                    let weeklyView = SettingsView(preferences: weeklyPrefs, checker: UpdateChecker(preferences: weeklyPrefs), initialPane: pane)
+                    if let f = write(weeklyView, scheme: scheme, to: dir.appendingPathComponent("settings-\(pane.rawValue.lowercased())-weekly-only-\(tag).png")) { written.append(f) }
+                }
             }
         }
         // About window, light and dark (the sponsor line is hidden until sponsorship is approved).
@@ -129,6 +139,9 @@ enum StateSnapshots {
                 (r.0, r.3 ? DialRenderer.inlineImage(sessionPct: r.1, weekPct: r.2) : DialRenderer.collapsedImage(sessionPct: r.1))
             }
             items.append(("signed-out", DialRenderer.collapsedImage(sessionPct: nil, signedOut: true)))
+            items.append(("weekly-only-13", DialRenderer.weekOnlyImage(weekPct: 13)))
+            items.append(("weekly-only-76", DialRenderer.weekOnlyImage(weekPct: 76)))
+            items.append(("weekly-only-93", DialRenderer.weekOnlyImage(weekPct: 93)))
             let rowW = items.reduce(CGFloat(24)) { $0 + $1.1.size.width + 24 }
             let scale: CGFloat = 4
             let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(rowW * scale), pixelsHigh: Int(37 * scale), bitsPerSample: 8,

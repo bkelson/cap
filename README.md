@@ -53,7 +53,7 @@ Cap is a small, free menu bar app for people who use Claude Code or the Claude d
 ## Requirements
 
 - macOS 13 or later, Apple silicon (arm64).
-- Claude Code or the Claude desktop app, signed in with a **Pro, Max or Ultra** account. Verified Ultra accounts have no 5-hour limit, so for now Cap's Session figure is empty for them and only the weekly figure shows.
+- Claude Code or the Claude desktop app, signed in with a **Pro, Max or Ultra** account. Verified Ultra accounts have no 5-hour limit, so Cap shows the weekly figure on its own for them. That is built from Anthropic's description and has not been tested on a real Ultra account yet.
 
 **About signing in:** Cap reads your numbers through your own Claude Code sign-in, and Claude Code sign-ins last about a month. Cap tells you a week ahead (and again two days ahead) and renews it with one browser approval, about a minute, at a time you choose. If a sign-in ever ends before you renew it, the menu bar says so and one click signs you in again. The week-ahead warning needs a recent Claude Code (version 2.1.318 or later).
 

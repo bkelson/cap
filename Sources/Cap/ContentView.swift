@@ -347,6 +347,7 @@ struct ContentView: View {
             // Signed out with an old reading on screen: dial and figure dim (same 0.55 as stale).
             let dimmed = (liveIsStale && !neverLoaded) || ((feeder.status == .needsSignIn || claudeMissing) && !neverLoaded)
 
+            if !store.noSessionLimit {
             ReadingRow(
                 label: "SESSION · 5H",
                 secondary: noLimits ? "No limit reported"
@@ -360,6 +361,7 @@ struct ContentView: View {
             )
 
             Rectangle().fill(Brand.hairline(scheme)).frame(height: 1)
+            }
 
             ReadingRow(
                 label: "ALL MODELS · WEEK",
@@ -386,7 +388,7 @@ struct ContentView: View {
                                actionTitle: "Get Claude for Mac") { NSWorkspace.shared.open(OnboardingModel.downloadURL) }
                 } else if noLimits {
                     StateStrip(text: "Your account doesn't report usage limits.",
-                               detail: "Limits only show on Claude Pro and Max plans.")
+                               detail: "Limits only show on Claude Pro, Max and Ultra plans.")
                 } else if firstReadingSlow {
                     StateStrip(text: "Claude is slow to answer. I'll keep trying.", detail: nil)
                 } else if firstReading {
@@ -397,14 +399,21 @@ struct ContentView: View {
                     Text("Showing your reading from \(lastReadingAgeLong).")   // v1: one line, same wording as Offline (Brian, 2026-10-28)
                         .font(.system(size: 10.5))
                         .foregroundStyle(Brand.muted(scheme))
+                } else if store.noSessionLimit {
+                    Text("No 5-hour limit on your plan.")   // DRAFT copy (Ultra work, 2 Dec): an account with only a weekly limit
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(Brand.muted(scheme))
+                        .padding(.bottom, 6)
                 }
                 HStack(alignment: .bottom, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text("MENU BAR")
-                            .font(.system(size: 9.5, weight: .medium))
-                            .tracking(9.5 * 0.1)
-                            .foregroundStyle(Brand.muted(scheme))
-                        MenuBarModePill(expanded: $preferences.showInlineMenuBarStats)
+                    if !preferences.noSessionLimit {   // one figure only: Compact and Expanded would look the same
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text("MENU BAR")
+                                .font(.system(size: 9.5, weight: .medium))
+                                .tracking(9.5 * 0.1)
+                                .foregroundStyle(Brand.muted(scheme))
+                            MenuBarModePill(expanded: $preferences.showInlineMenuBarStats)
+                        }
                     }
                     Spacer()
                     HStack(spacing: 16) {
