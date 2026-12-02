@@ -23,7 +23,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" Cap.app/Contents/Info.plist)
+# Test builds only: CAP_VERSION, CAP_BUILD and CAP_FEED_URL change the staged copy, never the Info.plist in the repo.
+VERSION="${CAP_VERSION:-$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" Cap.app/Contents/Info.plist)}"
 VOL="Cap"
 DIST="dist"
 APP="$DIST/Cap.app"
@@ -49,14 +50,34 @@ mkdir -p "$DIST"
 rm -rf "$APP"
 ditto --norsrc --noextattr Cap.app "$APP"          # start from the bundle skeleton (Info.plist, icon)
 rm -rf "$APP/Contents/_CodeSignature"
+PB=/usr/libexec/PlistBuddy
+[ -z "${CAP_VERSION:-}" ]  || $PB -c "Set :CFBundleShortVersionString $CAP_VERSION" "$APP/Contents/Info.plist"
+[ -z "${CAP_BUILD:-}" ]    || $PB -c "Set :CFBundleVersion $CAP_BUILD" "$APP/Contents/Info.plist"
+[ -z "${CAP_FEED_URL:-}" ] || $PB -c "Set :SUFeedURL $CAP_FEED_URL" "$APP/Contents/Info.plist"
 mkdir -p "$APP/Contents/MacOS"
 cp .build/release/Cap "$APP/Contents/MacOS/Cap"    # a fresh binary, never the one that has been running
+# Sparkle (the update library) goes inside the app. ditto keeps the framework's symlinks, which its signature depends on.
+SPARKLE=".build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework"
+[ -d "$SPARKLE" ] || { echo "ERROR: Sparkle.framework not found at $SPARKLE (run swift build first)"; exit 1; }
+mkdir -p "$APP/Contents/Frameworks"
+ditto "$SPARKLE" "$APP/Contents/Frameworks/Sparkle.framework"
+install_name_tool -add_rpath @executable_path/../Frameworks "$APP/Contents/MacOS/Cap"   # where the app looks for the framework
 xattr -cr "$APP"
+SF="$APP/Contents/Frameworks/Sparkle.framework"
 if [ -n "$SIGN_IDENTITY" ]; then
-  # Hardened runtime and a secure timestamp are both required for notarization.
+  # Sign inside out, in the order Sparkle documents, never with --deep. Hardened runtime and a secure timestamp are
+  # both required for notarization.
+  for item in "$SF/Versions/B/XPCServices/Installer.xpc" "$SF/Versions/B/XPCServices/Downloader.xpc" \
+              "$SF/Versions/B/Autoupdate" "$SF/Versions/B/Updater.app" "$SF"; do
+    [ -e "$item" ] && codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" "$item"
+  done
   codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" "$APP"
 else
-  codesign --force --deep --sign - "$APP"
+  for item in "$SF/Versions/B/XPCServices/Installer.xpc" "$SF/Versions/B/XPCServices/Downloader.xpc" \
+              "$SF/Versions/B/Autoupdate" "$SF/Versions/B/Updater.app" "$SF"; do
+    [ -e "$item" ] && codesign --force --sign - "$item"
+  done
+  codesign --force --sign - "$APP"
 fi
 codesign --verify --deep --strict "$APP"
 echo "signed OK ($(lipo -archs "$APP/Contents/MacOS/Cap"), ${SIGN_IDENTITY:-ad-hoc})"
@@ -71,7 +92,7 @@ ditto --norsrc --noextattr "$APP" "$STAGE/Cap.app"
 ln -s /Applications "$STAGE/Applications"
 cp "$DIST/dmg-background.png" "$STAGE/.background/background.png"
 touch "$STAGE/.CapInstaller"                        # lets the app recognise its own installer disk
-cp Cap.app/Contents/Resources/AppIcon.icns "$STAGE/.VolumeIcon.icns"
+touch "$STAGE/.metadata_never_index"                # keeps Spotlight off the disk, so ejecting it is not held up by indexing
 
 say "5/7  Creating and laying out the disk image"
 hdiutil detach "/Volumes/$VOL" >/dev/null 2>&1 || true
@@ -79,7 +100,6 @@ rm -f "$RW"
 hdiutil create -srcfolder "$STAGE" -volname "$VOL" -fs HFS+ -format UDRW -ov "$RW" >/dev/null
 MOUNT=$(hdiutil attach -readwrite -noverify -noautoopen "$RW" | awk -F'\t' '/\/Volumes\//{print $NF}')
 echo "mounted at: $MOUNT"
-"$(xcrun --find SetFile)" -a C "$MOUNT"             # use the custom volume icon
 
 osascript <<APPLESCRIPT
 tell application "Finder"
@@ -108,6 +128,20 @@ APPLESCRIPT
 sync; sleep 3; sync                                  # give Finder time to write the window layout (.DS_Store)
 [ -f "$MOUNT/.DS_Store" ] || { echo "ERROR: the window layout was not saved"; hdiutil detach "$MOUNT" >/dev/null || true; exit 1; }
 hdiutil detach "$MOUNT" >/dev/null
+
+# The disk icon (the Cap icon with an arrow pointing in: "install"). It goes in AFTER Finder has laid out the window and
+# let go of the disk: Finder drops a .VolumeIcon.icns that was there before its layout step, and clears the custom-icon
+# flag if the disk is still open in it. So the disk is mounted a second time, invisible to Finder (-nobrowse).
+ICONMOUNT=$(mktemp -d)
+hdiutil attach -readwrite -noverify -noautoopen -nobrowse -mountpoint "$ICONMOUNT" "$RW" >/dev/null
+cp assets/InstallerIcon.icns "$ICONMOUNT/.VolumeIcon.icns"
+"$(xcrun --find SetFile)" -a C "$ICONMOUNT"         # use the custom volume icon
+sync
+if [ ! -f "$ICONMOUNT/.VolumeIcon.icns" ] || ! "$(xcrun --find GetFileInfo)" -a "$ICONMOUNT" | grep -q C; then
+  echo "ERROR: the disk icon was not saved"; hdiutil detach "$ICONMOUNT" >/dev/null || true; exit 1
+fi
+hdiutil detach "$ICONMOUNT" >/dev/null
+rmdir "$ICONMOUNT" 2>/dev/null || true
 
 say "6/7  Compressing to $FINAL"
 rm -f "$FINAL"

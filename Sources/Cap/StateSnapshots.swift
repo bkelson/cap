@@ -112,6 +112,15 @@ enum StateSnapshots {
                 let preferences = Preferences(store: defaults)
                 let view = SettingsView(preferences: preferences, checker: UpdateChecker(preferences: preferences), initialPane: pane)
                 if let f = write(view, scheme: scheme, to: dir.appendingPathComponent("settings-\(pane.rawValue.lowercased())-\(tag).png")) { written.append(f) }
+                if pane.rawValue.lowercased() == "updates" {
+                    // The new look when Cap can install an update itself (Sparkle): a new version waiting, both switches.
+                    let upPrefs = Preferences(store: defaults)
+                    upPrefs.latestVersion = "9.9.9"; upPrefs.lastUpdateCheck = Date(); upPrefs.checkForUpdatesAutomatically = true
+                    let upChecker = UpdateChecker(preferences: upPrefs)
+                    upChecker.installer = {}
+                    let upView = SettingsView(preferences: upPrefs, checker: upChecker, initialPane: pane)
+                    if let f = write(upView, scheme: scheme, to: dir.appendingPathComponent("settings-updates-install-\(tag).png")) { written.append(f) }
+                }
                 if pane == .general || pane.rawValue.lowercased() == "widget" {
                     let weeklyPrefs = Preferences(store: defaults)
                     weeklyPrefs.noSessionLimit = true

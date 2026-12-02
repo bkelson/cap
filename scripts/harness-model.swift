@@ -310,6 +310,23 @@ exit 0
     }
 
 
+    // Installer disk: find the downloaded .dmg behind the mounted volume, and only ever trash an ordinary .dmg file.
+    let infoPlist = """
+    <?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>images</key><array>
+    <dict><key>image-path</key><string>/Users/x/Downloads/Other.dmg</string><key>system-entities</key><array><dict><key>mount-point</key><string>/Volumes/Other</string></dict></array></dict>
+    <dict><key>image-path</key><string>/Users/x/Downloads/Cap-1.2.0.dmg</string><key>system-entities</key><array><dict><key>dev-entry</key><string>/dev/disk4</string></dict><dict><key>mount-point</key><string>/Volumes/Cap</string></dict></array></dict>
+    </array></dict></plist>
+    """.data(using: .utf8)!
+    check(InstallerCleanup.imagePath(forMountPoint: "/Volumes/Cap", inHdiutilInfo: infoPlist) == "/Users/x/Downloads/Cap-1.2.0.dmg", "installer: finds the .dmg behind the mounted Cap volume")
+    check(InstallerCleanup.imagePath(forMountPoint: "/Volumes/Nothing", inHdiutilInfo: infoPlist) == nil, "installer: an unknown volume gives no file")
+    check(InstallerCleanup.imagePath(forMountPoint: "/Volumes/Cap", inHdiutilInfo: Data("junk".utf8)) == nil, "installer: unreadable hdiutil output gives no file")
+    let okDmg = tmp.appendingPathComponent("Cap-9.dmg"), notDmg = tmp.appendingPathComponent("Notes.txt"), dirDmg = tmp.appendingPathComponent("Folder.dmg")
+    try? fm.createDirectory(at: tmp, withIntermediateDirectories: true)
+    fm.createFile(atPath: okDmg.path, contents: Data("x".utf8)); fm.createFile(atPath: notDmg.path, contents: Data("x".utf8))
+    try? fm.createDirectory(at: dirDmg, withIntermediateDirectories: true)
+    check(InstallerCleanup.isSafeToTrash(okDmg.path), "installer: an ordinary .dmg file may be trashed")
+    check(!InstallerCleanup.isSafeToTrash(notDmg.path) && !InstallerCleanup.isSafeToTrash(dirDmg.path) && !InstallerCleanup.isSafeToTrash(tmp.appendingPathComponent("gone.dmg").path), "installer: a non-.dmg, a folder or a missing file is never trashed")
+
     try? fm.removeItem(at: tmp)
     print(failures == 0 ? "ALL PASS" : "\(failures) FAILED")
     exit(failures == 0 ? 0 : 1)

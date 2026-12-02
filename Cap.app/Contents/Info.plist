@@ -15,15 +15,23 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.1.0</string>
+	<string>1.2.0</string>
 	<key>CFBundleVersion</key>
-	<string>39</string>
+	<string>40</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>13.0</string>
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSHighResolutionCapable</key>
 	<true/>
+	<key>SUAllowsAutomaticUpdates</key>
+	<true/>
+	<key>SUEnableAutomaticChecks</key>
+	<false/>
+	<key>SUFeedURL</key>
+	<string>https://cap.kelson.ai/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>AQ6PFDwpQKnw4awGmoM5imR5uLFjrXZejHhxoJXIWwU=</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>Copyright © 2026 Brian Kelson. Released under the MIT License.</string>
 </dict>

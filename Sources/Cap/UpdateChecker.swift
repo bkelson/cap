@@ -19,6 +19,10 @@ final class UpdateChecker: ObservableObject {
     private var timer: Timer?
     /// Called once per new version, so the app can send its notification.
     var onNewVersion: (String) -> Void = { _ in }
+    /// Set when Cap can install an update itself (Sparkle). Without it, the button opens the download in the browser.
+    var installer: (() -> Void)?
+    var canInstallInApp: Bool { installer != nil }
+    func installUpdate() { installer?() }
 
     struct Release: Equatable {
         let version: String

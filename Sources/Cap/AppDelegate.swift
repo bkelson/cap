@@ -30,7 +30,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     private var feederSubscription: AnyCancellable?
     private var lastStatusImageKey: String?
     private var alerts: UsageAlerts?
+    #if canImport(Sparkle)
+    private lazy var sparkle = SparkleBridge()
+    private lazy var updateChecker: UpdateChecker = {
+        let checker = UpdateChecker(preferences: preferences, fetch: { [sparkle] in try await sparkle.probe() })
+        checker.installer = { [weak self] in self?.sparkle.install() }
+        sparkle.setAutoInstall(preferences.installUpdatesAutomatically)   // Cap's switch decides at launch
+        sparkle.onAutoInstallChanged = { [weak self] on in             // and Sparkle's own checkbox feeds back into it
+            guard let self, self.preferences.installUpdatesAutomatically != on else { return }
+            self.preferences.installUpdatesAutomatically = on
+        }
+        return checker
+    }()
+    #else
     private lazy var updateChecker = UpdateChecker(preferences: preferences)
+    #endif
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         #if CAP_TEST_BUILD
@@ -113,7 +127,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             Task { @MainActor in self?.updateStatusItemAppearance() }
         }
         preferencesSubscription = preferences.objectWillChange.sink { [weak self] _ in
-            Task { @MainActor in self?.updateStatusItemAppearance() }
+            Task { @MainActor in
+                self?.updateStatusItemAppearance()
+                #if canImport(Sparkle)
+                if let self { self.sparkle.setAutoInstall(self.preferences.installUpdatesAutomatically) }
+                #endif
+            }
         }
 
         backgroundFeeder.refreshIntervalProvider = {
@@ -195,7 +214,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         guard statusItem == nil else { return }
         // Software updates: ask GitHub once a day (the first check waits until the welcome window is done).
         updateChecker.onNewVersion = { [weak self] version in
-            guard let self, self.preferences.notificationsEnabled else { return }
+            guard let self else { return }
+            #if canImport(Sparkle)
+            self.sparkle.installInBackground()   // only does anything if the user turned on "Install updates automatically"
+            #endif
+            guard self.preferences.notificationsEnabled else { return }
             UsageAlerts.postUpdateAvailable(version: version)
         }
         updateChecker.start()

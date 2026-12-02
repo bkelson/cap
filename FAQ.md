@@ -36,7 +36,13 @@ Apple's notary service has scanned it for known malware, which is not a review o
 
 **How do I update?**
 
-Quit Cap, open the new download, drag **Cap** onto **Applications** and choose **Replace**.
+Open Cap's Settings, go to **Updates** and click **Install update** (a small red dot shows when there is one). Cap downloads the new version, checks that it is genuinely signed by me, and restarts itself as the new version. If the red dot never appears, turn on "Check for updates automatically" in the same place, or click **Check now**.
+
+If you are on version 1.1.0 or older, you have to update by hand once, to 1.2.0 or later: quit Cap, open the new download, drag **Cap** onto **Applications** and choose **Replace**. After that, updates are one click.
+
+**Why do I have to update by hand this once?**
+
+Versions before 1.2.0 can't install updates themselves, so they can't install the version that teaches Cap to. It is a one-time step. From 1.2.0 on, Cap updates itself with your OK.
 
 ## Using Cap
 
@@ -72,7 +78,7 @@ Cap shows the usage figures that Claude Code reports. It isn't a billing tool, s
 
 **How do I get updates?**
 
-If you turn on "Check for updates automatically" in Settings, Updates, Cap checks GitHub once a day. If there's a new version, a red dot appears on the Settings icon. It's off until you choose to turn it on. You can also check by hand at any time. Download opens the release page in your browser. Cap never installs anything on its own.
+If you turn on "Check for updates automatically" in Settings, Updates, Cap asks cap.kelson.ai once a day whether there is a new version. If there is, a red dot appears on the Settings icon. It's off until you choose to turn it on. You can also check by hand at any time. **Install update** downloads the new version, checks that it is signed by me, and restarts Cap. Cap only installs an update on its own if you turn on "Install updates automatically", which is a separate switch and is off until you turn it on.
 
 **How do I remove Cap?**
 
@@ -82,7 +88,7 @@ Quit Cap, then drag it from Applications to the Trash. If you also want to remov
 
 **What data does Cap collect or send?**
 
-Cap has no account and no analytics. It doesn't send your usage figures or account details anywhere. The only request Cap makes itself is the daily update check to GitHub, and only if you turn that on. [PRIVACY.md](PRIVACY.md) lists exactly what Cap reads, writes and sends.
+Cap has no account and no analytics. It doesn't send your usage figures or account details anywhere. The only requests Cap makes itself are the daily update check to cap.kelson.ai and, if you choose to install an update, the download from GitHub. The check is off until you turn it on. [PRIVACY.md](PRIVACY.md) lists exactly what Cap reads, writes and sends.
 
 ## Help
 

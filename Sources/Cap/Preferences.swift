@@ -75,6 +75,10 @@ final class Preferences: ObservableObject {
         didSet { store.set(checkForUpdatesAutomatically, forKey: "checkForUpdatesAutomatically") }
     }
     /// When the last *successful* check finished.
+    /// Software updates, second switch: let Cap download updates by itself. Off until the user turns it on.
+    @Published var installUpdatesAutomatically: Bool {
+        didSet { store.set(installUpdatesAutomatically, forKey: "installUpdatesAutomatically") }
+    }
     @Published var lastUpdateCheck: Date? {
         didSet { store.set(lastUpdateCheck, forKey: "lastUpdateCheck") }
     }
@@ -148,6 +152,7 @@ final class Preferences: ObservableObject {
         for key in ["useCustomWidgetAppearance", "customWidgetStyle", "customWidgetMode", "customWidgetTint"] { store.removeObject(forKey: key) }
         hasCompletedOnboarding = store.bool(forKey: "hasCompletedOnboarding")
         checkForUpdatesAutomatically = store.object(forKey: "checkForUpdatesAutomatically") as? Bool ?? false   // off until the user turns it on
+        installUpdatesAutomatically = store.object(forKey: "installUpdatesAutomatically") as? Bool ?? false
         lastUpdateCheck = store.object(forKey: "lastUpdateCheck") as? Date
         lastUpdateCheckFailed = store.bool(forKey: "lastUpdateCheckFailed")
         lastUpdateAttempt = store.object(forKey: "lastUpdateAttempt") as? Date

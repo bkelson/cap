@@ -13,7 +13,7 @@ Short version: today Cap works with what is already on your Mac. It has no accou
 
 - It does not read, ask for, copy or store your password, your login token, or anything in your Keychain.
 - It does not edit Claude's settings (older versions added a status hook; Settings offers to remove it if it is still there).
-- Today, Cap sends no usage data, identifiers or analytics. The only request Cap makes on its own is the update check, which is off until you turn it on.
+- Today, Cap sends no usage data, identifiers or analytics. The only requests Cap makes on its own are the update check and the update download, and the check is off until you turn it on.
 
 ## What Cap writes (all on your Mac)
 
@@ -23,7 +23,8 @@ Short version: today Cap works with what is already on your Mac. It has no accou
 
 ## What Cap sends over the internet
 
-- **Cap itself** makes one request, and only if you turn on "Check for updates automatically" in Settings, Updates. It's off until you choose to turn it on. When it's on, Cap asks `api.github.com` once a day (and at launch if a day has passed) for the latest Cap release. GitHub sees your IP address and the name "Cap", like any web request.
+- **Cap itself** makes one request, and only if you turn on "Check for updates automatically" in Settings, Updates. It's off until you choose to turn it on. When it's on, Cap asks `cap.kelson.ai` once a day (and at launch if a day has passed) for a small list of Cap versions. That site is hosted by GitHub Pages, which sees your IP address, your Cap version and the version of the update library, like any web request. Cap does not send system details, and the update library's optional "system profile" is switched off. If you choose "Install update" (or turn on "Install updates automatically"), Cap then downloads the new version from `github.com`, and checks that it is signed by me before installing it.
+- **The installer disk.** The first time Cap opens from Applications, it looks for its own installer disk image in `/Volumes` and, if it finds one, asks whether to eject it and move the `.dmg` file you downloaded to the Trash. It only does this if you click the button, and it only moves an ordinary `.dmg` file. Nothing is sent anywhere.
 - **Claude Code** talks to Anthropic as it always does when Cap asks it for the figures. That traffic is between Claude Code and Anthropic.
 
 ## Sign-in
@@ -32,4 +33,4 @@ If you are signed out, Cap can start Claude Code's own sign-in (`claude auth log
 
 ## Check it yourself
 
-Cap is open source. The places to look are `Sources/Cap/UsageFetcher.swift` (the refresh), `ClaudeAuth.swift` and `ActiveSignIn.swift` (sign-in), `UpdateChecker.swift` (the only network call Cap makes itself) and `RefreshLog.swift` (what is logged).
+Cap is open source. The places to look are `Sources/Cap/UsageFetcher.swift` (the refresh), `ClaudeAuth.swift` and `ActiveSignIn.swift` (sign-in), `UpdateChecker.swift` and `SparkleBridge.swift` (the only network calls Cap makes itself: the update check and download) and `RefreshLog.swift` (what is logged).

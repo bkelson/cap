@@ -23,9 +23,9 @@ Open the downloaded file and drag **Cap** onto **Applications**.
 
 Open **Cap** from Applications. macOS asks once: “Cap” is an app downloaded from the Internet. Are you sure you want to open it? It adds that Apple checked it for malicious software and none was detected. Click **Open**.
 
-Once Cap is running from Applications, macOS may ask whether to eject the installer disk. Click **Eject** to clear it, or **Not Now** to keep it open. Your downloaded file stays in Downloads either way.
+Once Cap is running from Applications, it may ask whether to eject the installer disk and move the file you downloaded to the Trash. Click **Eject and Move to Trash** to clear both, or **Not Now** to keep them. macOS may ask whether Cap can access your Downloads folder so it can move the file. If you say no, the disk is still ejected, the file stays where it is, and Cap tells you so, so you can delete it yourself. Cap asks once.
 
-<img src="assets/install/06-eject-installer.png" width="300" alt="A macOS dialog titled Eject the Cap installer? It says Cap is installed and can eject the installer disk, with two buttons: Not Now and Eject.">
+<img src="assets/install/06-eject-installer.png" width="300" alt="A macOS dialog titled Eject the Cap installer? It says Cap is installed and can eject the installer disk, with two buttons: Eject and Move to Trash, and Not Now.">
 
 Then Cap's welcome window takes it from here.
 
@@ -45,7 +45,7 @@ Then Cap's welcome window takes it from here.
 
 ## Updates
 
-If you turn on automatic checks, Cap checks GitHub once a day and shows a small red dot on its Settings icon when a new version is out. You can also check by hand at any time. It never installs anything by itself. To update, quit Cap, open the new download, drag **Cap** onto **Applications** and choose **Replace**.
+If you turn on automatic checks, Cap asks cap.kelson.ai once a day and shows a small red dot on its Settings icon when a new version is out. You can also check by hand at any time. Click **Install update** in Settings, Updates: Cap downloads the new version, checks its signature and restarts itself. (If you are on version 1.1.0 or older, update by hand once: quit Cap, open the new download, drag **Cap** onto **Applications** and choose **Replace**. After that, updates are one click.)
 
 ## Something not working?
 

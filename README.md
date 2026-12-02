@@ -89,11 +89,11 @@ scripts/run-harness.sh          # logic tests (about 2 minutes)
 scripts/make-dmg.sh             # builds dist/Cap-<version>.dmg (ad hoc signed)
 ```
 
-You need a recent Swift toolchain (Swift 6.2 / Xcode 26). There are no third-party dependencies.
+You need a recent Swift toolchain (Swift 6.2 / Xcode 26). There is one third-party dependency, [Sparkle](https://sparkle-project.org), which installs updates (see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)). Swift Package Manager fetches it.
 
 ## Updates
 
-If you turn on "Check for updates automatically" in Settings, Updates, Cap checks GitHub once a day for a newer release and tells you with a small red dot on its Settings icon. It's off until you choose to turn it on. It never downloads or installs anything by itself: *Download* opens the release page in your browser.
+If you turn on "Check for updates automatically" in Settings, Updates, Cap asks cap.kelson.ai once a day whether there is a newer version and tells you with a small red dot on its Settings icon. It's off until you choose to turn it on. When there is one, *Install update* downloads it, checks that it is genuinely signed by me, and restarts Cap as the new version. A second switch, "Install updates automatically", lets Cap download new versions in the background; it is off until you turn it on. Updates are installed by [Sparkle](https://sparkle-project.org).
 
 ## Design
 

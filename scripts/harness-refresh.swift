@@ -130,6 +130,16 @@ final class Counter: @unchecked Sendable { private let l = NSLock(); private var
     layoutPrefs.pinnedLayout = .medium
     check(layoutPrefs.effectivePinnedLayout == .medium, "the 5-hour limit back: Medium returns")
 
+    // 3e. The update button: with an in-app installer (Sparkle) it installs; without one it falls back to the download page.
+    let updPrefs = Preferences(store: UserDefaults(suiteName: "ai.kelson.cap.harness-update-\(UUID().uuidString.prefix(6))") ?? .standard)
+    let updChecker = UpdateChecker(preferences: updPrefs)
+    check(!updChecker.canInstallInApp, "no installer set: the button falls back to the download page")
+    var installed = 0
+    updChecker.installer = { installed += 1 }
+    updChecker.installUpdate()
+    check(updChecker.canInstallInApp && installed == 1, "an installer set: Install update calls it once")
+    check(!updPrefs.installUpdatesAutomatically, "'Install updates automatically' is off until the user turns it on")
+
     // 4. The refresher: timing, backoff, no work when Claude isn't there
     let calls = Counter()
     var nextOutcome: UsageFetcher.Outcome = .reading(.init(sessionPct: 40, sessionResetsAt: 4102444800, weekPct: 12, weekResetsAt: 4102444800))

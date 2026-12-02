@@ -298,7 +298,9 @@ struct SettingsView: View {
                         }
                         Spacer(minLength: 0)
                         if preferences.updateAvailable {
-                            PrimaryButton(title: "Download", palette: palette) { openLatest(preferNotes: false) }
+                            PrimaryButton(title: checker.canInstallInApp ? "Install update" : "Download", palette: palette) {
+                                if checker.canInstallInApp { checker.installUpdate() } else { openLatest(preferNotes: false) }
+                            }
                         } else {
                             SecondaryButton(title: checker.isChecking ? "Checking…" : "Check now", palette: palette) { checker.check() }
                                 .opacity(checker.isChecking ? 0.5 : 1)
@@ -310,7 +312,9 @@ struct SettingsView: View {
                     HStack(spacing: 16) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Check for updates automatically")
-                            Text("When on, Cap asks GitHub once a day for the latest version. GitHub sees your IP address, like any website.")
+                            Text(checker.canInstallInApp
+                                 ? "When on, Cap asks cap.kelson.ai once a day for the latest version. The site's host sees your IP address and your Cap version, like any website."
+                                 : "When on, Cap asks GitHub once a day for the latest version. GitHub sees your IP address, like any website.")
                                 .font(.system(size: 12)).foregroundStyle(palette.muted)
                         }
                         Spacer(minLength: 0)
@@ -319,6 +323,24 @@ struct SettingsView: View {
                         }
                     }
                     .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 14)
+                    if checker.canInstallInApp {
+                        Rectangle().fill(palette.hairline).frame(height: 1)
+                        HStack(spacing: 16) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Install updates automatically")
+                                // DRAFT copy: confirm what Sparkle does when Cap is a menu bar app that rarely quits (test, Step 4).
+                                Text("When on, Cap downloads new versions in the background and installs them when it next restarts.")
+                                    .font(.system(size: 12)).foregroundStyle(palette.muted)
+                            }
+                            Spacer(minLength: 0)
+                            CapSwitch(isOn: preferences.installUpdatesAutomatically, palette: palette, label: "Install updates automatically") {
+                                preferences.installUpdatesAutomatically.toggle()
+                            }
+                            .opacity(preferences.checkForUpdatesAutomatically ? 1 : 0.4)
+                            .allowsHitTesting(preferences.checkForUpdatesAutomatically)
+                        }
+                        .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 14)
+                    }
                 }
             }
             legacyHookRow
